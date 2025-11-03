@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+
+# Model assets for speciesnet and conversions
+*.pth
+*.keras
+*.labels.txt
+geofence*.json
+info.json
+taxonomy*.txt

@@ -1,0 +1,180 @@
+# SpeciesNet Convert
+
+Convert Keras SpeciesNet models to PyTorch (timm-compatible) format for fine-tuning and inference.
+
+This tool converts SpeciesNet models from TensorFlow/Keras format (`.keras` files) to PyTorch format (`.pth` checkpoints) that are compatible with the `timm` library. It also provides utilities for running inference, evaluating model conversions, and fine-tuning models on custom datasets.
+
+**Warning: Heavily vibe-coded. Use as-is for experimenting with timm-compatible speciesnet models.**
+
+**Note: This only converts and makes tunable the model for cropped images. Nothing in this codebase actually crops images. You will want to use megadetector for that.**
+
+## Prerequsites
+
+ - uv (recommended) or other Python environment manager
+
+
+## Quick Start
+
+See the Makefile for the full list of commands and example of what you can c
+
+```bash
+make download_speciesnet
+make convert
+make evaluate
+make tune
+make infer_tuned
+```
+
+## Setup UV Environment
+
+This project uses [uv](https://github.com/astral-sh/uv) for dependency management. To set up the environment:
+
+1. **Install uv** (if not already installed):
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   uv sync
+   ```
+
+3. **Verify installation**:
+   ```bash
+   uv run python --version
+   ```
+
+The project requires Python >= 3.11 and automatically installs all dependencies including TensorFlow, PyTorch, timm, and other required packages.
+
+## Running Commands
+
+All commands are available through the Makefile. Set the `TEST_IMAGE_DIR` variable at the top of the Makefile to point to your test images directory, or override it when running commands.
+
+### Downloading SpeciesNet Model
+
+Download the official SpeciesNet Keras model from Kaggle:
+
+```bash
+make download_speciesnet
+```
+
+This downloads and extracts the model files (`.keras` and `.labels.txt`) to the current directory.
+
+### Converting Keras to PyTorch
+
+Convert a Keras SpeciesNet model to PyTorch format:
+
+```bash
+make convert
+```
+
+This will:
+- Load the Keras model (`always_crop_99710272_22x8_v12_epoch_00148.keras`)
+- Convert weights to PyTorch/timm format
+- Save as a PyTorch checkpoint (`.pth` file)
+- Optionally test on sample images to verify conversion accuracy
+
+You can customize the conversion by editing the `convert` target in the Makefile or running directly:
+
+```bash
+uv run python -m speciesnet_convert.convert \
+    --labels_path <labels_file> \
+    --variant m \
+    --save_path <output.pth> \
+    <model.keras>
+```
+
+### Running Inference
+
+**PyTorch Inference:**
+```bash
+make inference
+```
+
+**Keras Inference (for comparison):**
+```bash
+make inference_keras
+```
+
+Both commands run inference on images in the test directory and print predictions with confidence scores.
+
+### Evaluating Conversion Accuracy
+
+Compare predictions between the original Keras model and the converted PyTorch model:
+
+```bash
+make evaluate
+```
+
+This will:
+- Run inference on both models
+- Compare predictions
+- Report agreement rate, confidence differences, and top-k agreement metrics
+- Show disagreements between the two models
+
+You can also limit evaluation to a subset of images:
+
+```bash
+uv run python -m speciesnet_convert.evaluate \
+    <keras_model.keras> \
+    <labels.labels.txt> \
+    <torch_checkpoint.pth> \
+    <image_dir> \
+    --max_images 100
+```
+
+### Fine-Tuning on Custom Data
+
+Fine-tune a pretrained model on your own dataset:
+
+```bash
+make tune
+```
+
+The fine-tuning script expects CSV files with image paths and labels. Customize the paths in the Makefile `tune` target or run directly:
+
+```bash
+uv run python -m speciesnet_convert.tune \
+    <checkpoint.pth> \
+    <train.csv> \
+    <val.csv> \
+    --image_root <path_to_images> \
+    --label_column "label" \
+    --file_path_column "file_path" \
+    --output fine_tuned_model.pth \
+    --epochs 10 \
+    --batch_size 32 \
+    --learning_rate 0.001
+```
+
+**CSV Format:**
+The CSV files should contain at least two columns:
+- Label column (default: `"label"`): Contains the class names
+- File path column (default: `"file_path"`): Contains relative or absolute paths to images
+
+If using relative paths, specify `--image_root` to set the base directory.
+
+### Code Quality
+
+**Check for linting errors:**
+```bash
+make lint
+```
+
+**Format code and fix auto-fixable issues:**
+```bash
+make format
+```
+
+Both commands use `ruff` and run within the uv environment.
+
+## Project Structure
+
+```
+speciesnet_convert/
+├── convert.py          # Keras to PyTorch conversion
+├── inference_keras.py  # Keras inference
+├── inference_torch.py  # PyTorch inference
+├── evaluate.py         # Compare Keras vs PyTorch predictions
+└── tune.py            # Fine-tuning on custom datasets
+```
