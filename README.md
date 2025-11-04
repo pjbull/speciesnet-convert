@@ -15,7 +15,7 @@ This tool converts SpeciesNet models from TensorFlow/Keras format (`.keras` file
 
 ## Quick Start
 
-See the Makefile for the full list of commands and example of what you can c
+See the Makefile for the full list of commands. They will run through the process of downloading the initial keras weights, converting those weights to timm-compatible weights, evaluating the converted weights by running inference on the original and converted weights and comparing results, tuning the timm weights on new images + labels, and then using the tuned model to run inference on new images.
 
 ```bash
 make download_speciesnet
