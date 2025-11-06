@@ -15,7 +15,7 @@ This tool converts SpeciesNet models from TensorFlow/Keras format (`.keras` file
 
 ## Quick Start
 
-See the Makefile for the full list of commands. They will run through the process of downloading the initial keras weights, converting those weights to timm-compatible weights, evaluating the converted weights by running inference on the original and converted weights and comparing results, tuning the timm weights on new images + labels, and then using the tuned model to run inference on new images.
+See the [Makefile](./Makefile) for the full list of commands. They will run through the process of downloading the initial keras weights, converting those weights to timm-compatible weights, evaluating the converted weights by running inference on the original and converted weights and comparing results, tuning the timm weights on new images + labels, and then using the tuned model to run inference on new images.
 
 ```bash
 make download_speciesnet
@@ -24,6 +24,21 @@ make evaluate
 make tune
 make infer_tuned
 ```
+
+You will want to edit these path variables at the [top of the file](/Makefile#L3-L10) to point to your datasets if you want to use the `make` commands.
+
+```bash
+# images for testing and comparing outputs after conversion
+TEST_IMAGE_DIR=~/code/zamba-wildlabs/test_cache
+
+# data for fine-tuning
+FINE_TUNE_TRAIN_CSV=~/code/zamba-web/backend/test_assets/ena24_bear_crow.csv
+FINE_TUNE_VAL_CSV=~/code/zamba-web/backend/test_assets/ena24_bear_crow.csv
+FINE_TUNE_IMAGE_ROOT=~/code/zamba-web/backend/test_assets/ena24_bear_crow
+FINE_TUNE_OUTPUT_PATH=bear-crow-model.pth
+```
+
+
 
 ## Setup UV Environment
 
