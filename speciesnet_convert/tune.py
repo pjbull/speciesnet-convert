@@ -124,7 +124,7 @@ def load_pretrained_model(checkpoint_path: Path, num_classes: int, variant: str 
     Load a pretrained EfficientNetV2 model from checkpoint.
 
     Args:
-        checkpoint_path: Path to the checkpoint file (.pth)
+        checkpoint_path: Path to the checkpoint file (.pt)
         num_classes: Number of classes for the new classifier head
         variant: Model variant (b0, b1, b2, b3, s, m, l)
 
@@ -147,17 +147,24 @@ def load_pretrained_model(checkpoint_path: Path, num_classes: int, variant: str 
     original_num_classes = None
     if "hyper_parameters" in checkpoint:
         hparams = checkpoint["hyper_parameters"]
-        original_num_classes = hparams.get("num_classes")
+        if "num_classes" in hparams:
+            original_num_classes = hparams.get("num_classes")
+        elif "species" in hparams:
+            original_num_classes = len(hparams["species"])
+
         logging.info(f"Original model had {original_num_classes} classes")
 
     # Create model
-    model_name = f"tf_efficientnetv2_{variant}"
+    model_name = f"tf_efficientnetv2_{variant}" if "model_name" not in hparams else hparams["model_name"]
     logging.info(f"Creating model: {model_name} with {num_classes} classes")
 
     model = timm.create_model(model_name, pretrained=False, num_classes=num_classes)
 
     # Load state dict
     state_dict = checkpoint["state_dict"]
+
+    # remove "model." prefix from state dict keys, which is added by pytorch lightning if present
+    state_dict = {k.replace("model.", ""): v for k, v in state_dict.items()}
 
     # If num_classes changed, we need to handle the classifier head differently
     if original_num_classes and original_num_classes != num_classes:
@@ -196,7 +203,6 @@ def get_transforms(train: bool = True):
                 transforms.Resize(
                     (480, 480),
                     interpolation=transforms.InterpolationMode.BICUBIC,
-                    antialias=True,
                 ),
                 transforms.RandomHorizontalFlip(p=0.5),
                 transforms.RandomRotation(degrees=15),
@@ -213,7 +219,6 @@ def get_transforms(train: bool = True):
                 transforms.Resize(
                     (480, 480),
                     interpolation=transforms.InterpolationMode.BICUBIC,
-                    antialias=True,
                 ),
                 transforms.ToTensor(),
                 transforms.Normalize(
@@ -287,7 +292,7 @@ def main():
     parser.add_argument(
         "checkpoint",
         type=str,
-        help="Path to the pretrained checkpoint file (.pth).",
+        help="Path to the pretrained checkpoint file (.pt).",
     )
     parser.add_argument(
         "train_csv",
@@ -320,7 +325,7 @@ def main():
     parser.add_argument(
         "--output",
         type=str,
-        default="fine_tuned_model.pth",
+        default="fine_tuned_model.pt",
         help="Output path for the fine-tuned checkpoint.",
     )
     parser.add_argument(

@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import argparse
+import importlib.metadata
 import logging
 import re
 import tarfile
@@ -14,6 +15,7 @@ import timm.data
 import torch
 
 from speciesnet_convert.inference_torch import run_torch_inference
+
 
 # Configure logging
 logging.basicConfig(
@@ -546,7 +548,7 @@ def create_timm_efficientnetv2(variant, pretrained, num_classes):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Convert Keras EfficientNetV2 weights (.keras, .h5, or SavedModel dir) to timm PyTorch .pth format. "
+        description="Convert Keras EfficientNetV2 weights (.keras, .h5, or SavedModel dir) to timm PyTorch .pt format. "
         "Supports archived weights and optional inference testing.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
@@ -572,7 +574,7 @@ def main():
         "--save_path",
         type=str,
         default=None,
-        help="Path to save the resulting PyTorch weights (.pth). Defaults to a name based on the input path.",
+        help="Path to save the resulting PyTorch weights (.pt). Defaults to a name based on the input path.",
     )
     parser.add_argument(
         "--test_images",
@@ -584,6 +586,34 @@ def main():
         "--debug",
         action="store_true",
         help="Enable debug logging for detailed mapping information.",
+    )
+    parser.add_argument(
+        "--no-zamba-compatible",
+        action="store_true",
+        help="Do not add additional hparam data for zamba-compatible naming conventions.",
+    )
+    parser.add_argument(
+        "--use_megadetector",
+        action="store_true",
+        help="Use MegaDetector to detect bounding boxes and classify each crop separately during testing.",
+    )
+    parser.add_argument(
+        "--megadetector_threshold",
+        type=float,
+        default=0.2,
+        help="Confidence threshold for MegaDetector detections (default: 0.2).",
+    )
+    parser.add_argument(
+        "--megadetector_model",
+        type=str,
+        default="MDV5A",
+        help="MegaDetector model to use (default: MDV5A).",
+    )
+    parser.add_argument(
+        "--output_csv",
+        type=str,
+        default=None,
+        help="Optional path to write CSV results file when testing.",
     )
     args = parser.parse_args()
 
@@ -721,12 +751,11 @@ def main():
         # Set default save path if needed
         save_path = args.save_path
         if save_path is None:
-            save_stem = Path(
-                weights_path_to_load
-            ).stem  # Use stem of actual weights file/dir
-            save_path = str(input_path.parent / (save_stem + ".pth"))
+            save_stem =  f"{Path(weights_path_to_load).stem}__convert_v{importlib.metadata.version('speciesnet-convert')}"
+            save_path = str(input_path.parent / (save_stem + ".pt"))
             logging.info(f"Output path not specified, defaulting to: {save_path}")
         save_path = Path(save_path)
+
         save_path.parent.mkdir(
             parents=True, exist_ok=True
         )  # Ensure output directory exists
@@ -814,6 +843,21 @@ def main():
             },
         }
 
+        if not args.no_zamba_compatible:
+            logging.info("Adding zamba-compatible hparams")
+            final_dict_to_save["hyper_parameters"].update({
+                "zamba_compatible": True,
+                "species": labels,
+                "model_class": "ImageClassifierModule",
+                "model_name": f"tf_efficientnetv2_{args.variant}",
+                "num_classes": num_classes,
+                "zamba_model": "speciesnet",
+            })
+
+            final_dict_to_save.update({
+                "pytorch-lightning_version": "2.5.5",  # fake with a recent version; not actually used by zamba
+            })
+
         # 6. Verification Logging
         logging.info("--- Conversion Summary ---")
         unexpected_unmapped_pt = {
@@ -879,7 +923,17 @@ def main():
                 + list(test_images_dir.glob("*.png"))
             )
             if image_files:
-                run_torch_inference(save_path, image_files, args.variant, verbose=True)
+                output_csv_path = Path(args.output_csv) if args.output_csv else None
+                run_torch_inference(
+                    save_path,
+                    image_files,
+                    args.variant,
+                    verbose=True,
+                    use_megadetector=args.use_megadetector,
+                    megadetector_threshold=args.megadetector_threshold,
+                    megadetector_model=args.megadetector_model,
+                    output_csv=output_csv_path,
+                )
             else:
                 logging.warning(
                     f"No image files (.jpg, .jpeg, .png) found in {test_images_dir}"

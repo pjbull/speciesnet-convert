@@ -2,7 +2,7 @@
 
 Convert Keras SpeciesNet models to PyTorch (timm-compatible) format for fine-tuning and inference.
 
-This tool converts SpeciesNet models from TensorFlow/Keras format (`.keras` files) to PyTorch format (`.pth` checkpoints) that are compatible with the `timm` library. It also provides utilities for running inference, evaluating model conversions, and fine-tuning models on custom datasets.
+This tool converts SpeciesNet models from TensorFlow/Keras format (`.keras` files) to PyTorch format (`.pt` checkpoints) that are compatible with the `timm` library. It also provides utilities for running inference, evaluating model conversions, and fine-tuning models on custom datasets.
 
 **Warning: Heavily vibe-coded. Use as-is for experimenting with timm-compatible speciesnet models.**
 
@@ -61,9 +61,34 @@ This project uses [uv](https://github.com/astral-sh/uv) for dependency managemen
 
 The project requires Python >= 3.11 and automatically installs all dependencies including TensorFlow, PyTorch, timm, and other required packages.
 
+## Configuration
+
+The Makefile uses environment variables for paths to test images and fine-tuning datasets. You can configure these in two ways:
+
+1. **Using a `.env` file (recommended):**
+   ```bash
+   cp .env.sample .env
+   ```
+   Then edit `.env` and update the paths to match your system:
+   - `TEST_IMAGE_DIR`: Directory containing test images for inference and evaluation
+   - `FINE_TUNE_TRAIN_CSV`: Path to training CSV file
+   - `FINE_TUNE_VAL_CSV`: Path to validation CSV file
+   - `FINE_TUNE_IMAGE_ROOT`: Root directory for fine-tuning images
+   - `FINE_TUNE_OUTPUT_PATH`: Output path for fine-tuned model
+
+2. **Using environment variables:**
+   Export the variables in your shell before running make commands:
+   ```bash
+   export TEST_IMAGE_DIR=/path/to/test/images
+   export FINE_TUNE_TRAIN_CSV=/path/to/train.csv
+   # ... etc
+   ```
+
+The Makefile will automatically load variables from `.env` if it exists, or use environment variables if set.
+
 ## Running Commands
 
-All commands are available through the Makefile. Set the `TEST_IMAGE_DIR` variable at the top of the Makefile to point to your test images directory, or override it when running commands.
+All commands are available through the Makefile. Configure paths using the `.env` file or environment variables as described in the Configuration section above.
 
 ### Downloading SpeciesNet Model
 
@@ -86,7 +111,7 @@ make convert
 This will:
 - Load the Keras model (`always_crop_99710272_22x8_v12_epoch_00148.keras`)
 - Convert weights to PyTorch/timm format
-- Save as a PyTorch checkpoint (`.pth` file)
+- Save as a PyTorch checkpoint (`.pt` file)
 - Optionally test on sample images to verify conversion accuracy
 
 You can customize the conversion by editing the `convert` target in the Makefile or running directly:
@@ -95,7 +120,7 @@ You can customize the conversion by editing the `convert` target in the Makefile
 uv run python -m speciesnet_convert.convert \
     --labels_path <labels_file> \
     --variant m \
-    --save_path <output.pth> \
+    --save_path <output.pt> \
     <model.keras>
 ```
 
@@ -133,7 +158,7 @@ You can also limit evaluation to a subset of images:
 uv run python -m speciesnet_convert.evaluate \
     <keras_model.keras> \
     <labels.labels.txt> \
-    <torch_checkpoint.pth> \
+    <torch_checkpoint.pt> \
     <image_dir> \
     --max_images 100
 ```
@@ -150,13 +175,13 @@ The fine-tuning script expects CSV files with image paths and labels. Customize 
 
 ```bash
 uv run python -m speciesnet_convert.tune \
-    <checkpoint.pth> \
+    <checkpoint.pt> \
     <train.csv> \
     <val.csv> \
     --image_root <path_to_images> \
     --label_column "label" \
     --file_path_column "file_path" \
-    --output fine_tuned_model.pth \
+    --output fine_tuned_model.pt \
     --epochs 10 \
     --batch_size 32 \
     --learning_rate 0.001

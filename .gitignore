@@ -12,8 +12,13 @@ wheels/
 
 # Model assets for speciesnet and conversions
 *.pth
+*.pt
 *.keras
 *.labels.txt
 geofence*.json
 info.json
 taxonomy*.txt
+
+
+# private
+.env

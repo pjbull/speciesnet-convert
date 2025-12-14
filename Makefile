@@ -1,13 +1,7 @@
 .PHONY: download_speciesnet convert inference inference_keras evaluate tune lint format
 
-# images for testing and comparing outputs after conversion
-TEST_IMAGE_DIR=~/code/zamba-wildlabs/test_cache
-
-# data for fine-tuning
-FINE_TUNE_TRAIN_CSV=~/code/zamba-web/backend/test_assets/ena24_bear_crow.csv
-FINE_TUNE_VAL_CSV=~/code/zamba-web/backend/test_assets/ena24_bear_crow.csv
-FINE_TUNE_IMAGE_ROOT=~/code/zamba-web/backend/test_assets/ena24_bear_crow
-FINE_TUNE_OUTPUT_PATH=bear-crow-model.pth
+# load .env to get image directories
+include .env
 
 
 download_speciesnet:
@@ -20,32 +14,47 @@ convert:
 	uv run python -m speciesnet_convert.convert \
                 --labels_path always_crop_99710272_22x8_v12_epoch_00148.labels.txt \
                 --variant m \
-                --save_path always_crop_99710272_22x8_v12_epoch_00148.pth \
-                --test_images $(TEST_IMAGE_DIR) \
                 --debug \
+                $(if $(TEST_IMAGE_DIR),--test_images $(TEST_IMAGE_DIR)) \
+                $(if $(USE_MEGADETECTOR),--use_megadetector) \
+                $(if $(MEGADETECTOR_THRESHOLD),--megadetector_threshold $(MEGADETECTOR_THRESHOLD)) \
+                $(if $(MEGADETECTOR_MODEL),--megadetector_model $(MEGADETECTOR_MODEL)) \
+                $(if $(OUTPUT_CSV),--output_csv $(OUTPUT_CSV)) \
                 always_crop_99710272_22x8_v12_epoch_00148.keras
 
-inference:
-	uv run python speciesnet_convert/inference.py \
-		always_crop_99710272_22x8_v12_epoch_00148.pth \
-		$(TEST_IMAGE_DIR)
+inference_torch:
+	uv run python speciesnet_convert/inference_torch.py \
+		always_crop_99710272_22x8_v12_epoch_00148__convert_v0.0.2.pt \
+		$(TEST_IMAGE_DIR) \
+		$(if $(USE_MEGADETECTOR),--use_megadetector) \
+		$(if $(MEGADETECTOR_THRESHOLD),--megadetector_threshold $(MEGADETECTOR_THRESHOLD)) \
+		$(if $(MEGADETECTOR_MODEL),--megadetector_model $(MEGADETECTOR_MODEL)) \
+		$(if $(OUTPUT_CSV),--output_csv $(OUTPUT_CSV))
 
 inference_keras:
 	uv run python speciesnet_convert/inference_keras.py \
 		always_crop_99710272_22x8_v12_epoch_00148.keras \
 		always_crop_99710272_22x8_v12_epoch_00148.labels.txt \
-		$(TEST_IMAGE_DIR)
+		$(TEST_IMAGE_DIR) \
+		$(if $(USE_MEGADETECTOR),--use_megadetector) \
+		$(if $(MEGADETECTOR_THRESHOLD),--megadetector_threshold $(MEGADETECTOR_THRESHOLD)) \
+		$(if $(MEGADETECTOR_MODEL),--megadetector_model $(MEGADETECTOR_MODEL)) \
+		$(if $(OUTPUT_CSV),--output_csv $(OUTPUT_CSV))
 
 evaluate:
 	uv run python speciesnet_convert/evaluate.py \
 		always_crop_99710272_22x8_v12_epoch_00148.keras \
 		always_crop_99710272_22x8_v12_epoch_00148.labels.txt \
-		always_crop_99710272_22x8_v12_epoch_00148.pth \
-		$(TEST_IMAGE_DIR)
+		always_crop_99710272_22x8_v12_epoch_00148__convert_v0.0.2.pt \
+		$(TEST_IMAGE_DIR) \
+		$(if $(USE_MEGADETECTOR),--use_megadetector) \
+		$(if $(MEGADETECTOR_THRESHOLD),--megadetector_threshold $(MEGADETECTOR_THRESHOLD)) \
+		$(if $(MEGADETECTOR_MODEL),--megadetector_model $(MEGADETECTOR_MODEL)) \
+		$(if $(OUTPUT_CSV),--output_csv $(OUTPUT_CSV))
 
 tune:
 	uv run python -m speciesnet_convert.tune \
-		always_crop_99710272_22x8_v12_epoch_00148.pth \
+		always_crop_99710272_22x8_v12_epoch_00148__convert_v0.0.2.pt \
 		$(FINE_TUNE_TRAIN_CSV) \
 		$(FINE_TUNE_VAL_CSV) \
 		--image_root $(FINE_TUNE_IMAGE_ROOT) \
@@ -58,7 +67,11 @@ tune:
 infer_tuned:
 	uv run python speciesnet_convert/inference_torch.py \
 		$(FINE_TUNE_OUTPUT_PATH) \
-		$(FINE_TUNE_IMAGE_ROOT)
+		$(FINE_TUNE_IMAGE_ROOT) \
+		$(if $(USE_MEGADETECTOR),--use_megadetector) \
+		$(if $(MEGADETECTOR_THRESHOLD),--megadetector_threshold $(MEGADETECTOR_THRESHOLD)) \
+		$(if $(MEGADETECTOR_MODEL),--megadetector_model $(MEGADETECTOR_MODEL)) \
+		$(if $(OUTPUT_CSV),--output_csv $(OUTPUT_CSV))
 
 ## Environment
 env:

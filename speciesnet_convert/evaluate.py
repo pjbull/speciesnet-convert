@@ -122,7 +122,7 @@ def main():
     parser.add_argument(
         "torch_checkpoint",
         type=str,
-        help="Path to the PyTorch checkpoint file (.pth).",
+        help="Path to the PyTorch checkpoint file (.pt).",
     )
     parser.add_argument(
         "image_dir",
@@ -141,6 +141,29 @@ def main():
         type=int,
         default=None,
         help="Maximum number of images to evaluate. If provided, randomly samples from total images.",
+    )
+    parser.add_argument(
+        "--use_megadetector",
+        action="store_true",
+        help="Use MegaDetector to detect bounding boxes and classify each crop separately.",
+    )
+    parser.add_argument(
+        "--megadetector_threshold",
+        type=float,
+        default=0.2,
+        help="Confidence threshold for MegaDetector detections (default: 0.2).",
+    )
+    parser.add_argument(
+        "--megadetector_model",
+        type=str,
+        default="MDV5A",
+        help="MegaDetector model to use (default: MDV5A).",
+    )
+    parser.add_argument(
+        "--output_csv",
+        type=str,
+        default=None,
+        help="Optional base path for CSV results files. Will create separate files with _keras and _torch suffixes.",
     )
     args = parser.parse_args()
 
@@ -195,12 +218,44 @@ def main():
 
     logging.info(f"Evaluating on {len(image_files)} images")
 
+    # Prepare CSV output paths if requested
+    keras_csv_path = None
+    torch_csv_path = None
+    if args.output_csv:
+        output_csv_base = Path(args.output_csv)
+        # Add suffixes before the extension
+        if output_csv_base.suffix:
+            keras_csv_path = output_csv_base.with_name(
+                f"{output_csv_base.stem}_keras{output_csv_base.suffix}"
+            )
+            torch_csv_path = output_csv_base.with_name(
+                f"{output_csv_base.stem}_torch{output_csv_base.suffix}"
+            )
+        else:
+            # No extension, just add suffix
+            keras_csv_path = Path(f"{output_csv_base}_keras.csv")
+            torch_csv_path = Path(f"{output_csv_base}_torch.csv")
+
     # Run both inferences
     keras_results = run_keras_inference(
-        keras_model_path, labels_path, image_files, verbose=False
+        keras_model_path,
+        labels_path,
+        image_files,
+        verbose=False,
+        use_megadetector=args.use_megadetector,
+        megadetector_threshold=args.megadetector_threshold,
+        megadetector_model=args.megadetector_model,
+        output_csv=keras_csv_path,
     )
     torch_results = run_torch_inference(
-        torch_checkpoint_path, image_files, args.variant_override, verbose=False
+        torch_checkpoint_path,
+        image_files,
+        args.variant_override,
+        verbose=False,
+        use_megadetector=args.use_megadetector,
+        megadetector_threshold=args.megadetector_threshold,
+        megadetector_model=args.megadetector_model,
+        output_csv=torch_csv_path,
     )
 
     # Compare results

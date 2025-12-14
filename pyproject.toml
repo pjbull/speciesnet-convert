@@ -1,16 +1,22 @@
 [project]
 name = "speciesnet-convert"
-version = "0.1.0"
+version = "0.0.2"
 description = "Convert keras speciesnet weights to timm-compatible pytorch format."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10,<3.12"
 dependencies = [
-    "tensorflow<2.15.0",
-    "tensorflow-macos<2.15.0; sys_platform == 'darwin'",  # if on macos
+    "tensorflow<2.15.0; sys_platform != 'darwin'", # not on macos
+    "tensorflow-macos<2.15.0; sys_platform == 'darwin'", # if on macos
     "torch",
     "timm",
     "numpy<2.0.0",
     "pillow",
     "pandas",
     "ruff",
+    "megadetector>=10.0.0",
+    "pdbr>=0.9.2",
 ]
+
+[build-system]
+requires = ["flit_core>=3.2,<4"]
+build-backend = "flit_core.buildapi"
