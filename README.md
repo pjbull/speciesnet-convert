@@ -25,7 +25,7 @@ make tune
 make infer_tuned
 ```
 
-You will want to edit these path variables at the [top of the file](/Makefile#L3-L10) to point to your datasets if you want to use the `make` commands.
+You will want to edit these path variables in a `.env` to point to your datasets if you want to use the `make` commands.
 
 ```bash
 # images for testing and comparing outputs after conversion
